@@ -13,7 +13,7 @@
         mode: '0755'
       with_items:
         - { name: "/" }
-        - { name: "/certs", when: caddy_copy_certs | bool }
+        - { name: "/certs", when: "{{ caddy_copy_certs | bool }}" }
       when: item.when | default(true)
 
     - name: Copy host-specific docker-compose.yml
