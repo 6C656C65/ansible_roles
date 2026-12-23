@@ -1,5 +1,5 @@
 {% set ip_80_443 = caddy_listen_ip_80_443 | default('0.0.0.0') %}
-{% set ip_2019 = caddy_listen_ip_2019 | default('0.0.0.0') %}
+{% set ip_2019 = caddy_listen_ip_2019 | default('') %}
 
 {% set networks = backend[inventory_hostname] | selectattr('network', 'defined') | list %}
 {% set volumes = backend[inventory_hostname] | selectattr('volume', 'defined') | list %}
@@ -11,12 +11,14 @@ services:
     container_name: caddy
     restart: unless-stopped
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - /var/log/caddy:/var/log/caddy
       - /etc/timezone:/etc/timezone:ro
       - /etc/localtime:/etc/localtime:ro
+      - caddy-data:/data
+      - caddy-config:/config
 {% if caddy_copy_certs | default(false) | bool %}
-      - ./certs/:/data/caddy/pki/authorities/local/
+      - ./certs/:/data/caddy/pki/authorities/local/:ro
 {% endif %}
 {% for item in volumes %}
       - {{ item.volume }}
@@ -32,7 +34,9 @@ services:
     ports:
       - "{{ ip_80_443 }}:80:80"
       - "{{ ip_80_443 }}:443:443"
+{% if ip_2019 | length > 0 %}
       - "{{ ip_2019 }}:2019:2019"
+{% endif %}
 {% if networks | length > 0 %}
     networks:
 {% for item in networks %}
@@ -47,9 +51,24 @@ networks:
     external: true
 {% endfor %}
 {% endif %}
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    read_only: true
+    pids_limit: 200
+    mem_limit: 512m
+    cpus: 1.0
+    init: true
+    # Docker logs rotation
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   caddy-data:
-    name: caddy-data
   caddy-config:
-    name: caddy-config
